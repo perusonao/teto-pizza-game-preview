@@ -115,7 +115,10 @@ be previewed, do not use this workflow for them.
   The build renames **every** `teto-` / `teto.` storage-key literal to `<key>--<slug>` (save, the cheese-canvas
   render opt-in, the hint5 opt-in and the `teto.dev.*` flags). It **fails closed**: a `teto-`/`teto.` literal that is
   not in the known list (`patch-storage-keys.py`) stops the build, as does a missing save key, so a key the
-  app adds later cannot be silently shared. The build also fails if the production base `/teto-pizza-game/`
+  app adds later cannot be silently shared. A `teto-` literal that was reviewed and is **not** a storage key goes in
+  `NOT_STORAGE` in the same script instead: it passes the check and is **not** renamed (today only `teto-pizza-export`,
+  the `format` tag of an exported save file from `src/state/saveExport.ts`; renamed, a PR page would refuse files
+  exported from production or the shared Preview, and they would refuse its files). The build also fails if the production base `/teto-pizza-game/`
   or the shared Preview root is referenced, if a Firebase-style API key or a dotfile is present.
   (Note `teto-pizza-cheese-canvas` exists in **production** builds too; without the rename a PR page's
   `?cheeseCanvas=0` removed the shared Preview's opt-in. `tests/pr-page-runtime.mjs` catches exactly that.)

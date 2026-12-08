@@ -210,6 +210,11 @@ grep -q noindex "$T/d/index.html" && ok "noindex added" || bad "noindex"
 mk; sed -i 's/teto-pizza-preview-save-v1/other-key/' "$T/d/assets/i.js"; expect_fail "patch: fails if the save key literal disappears (no silent sharing)" bash "$S/patch-build.sh" "$T/d" $SLUG
 mk; echo 'localStorage.getItem("teto-pizza-new-opt-in")' >> "$T/d/assets/i.js"; expect_fail "patch: fails on an UNKNOWN teto- key (fail-closed)" bash "$S/patch-build.sh" "$T/d" $SLUG
 mk; echo 'k="teto-pizza-"+x' >> "$T/d/assets/i.js"; expect_fail "patch: fails on a concatenated teto- key prefix" bash "$S/patch-build.sh" "$T/d" $SLUG
+mk; echo 'const F="teto-pizza-export";if(f.format!==F)throw 0;' >> "$T/d/assets/i.js"; expect_ok "patch: a NOT_STORAGE literal (export format tag) is accepted" bash "$S/patch-build.sh" "$T/d" $SLUG
+grep -q '"teto-pizza-export"' "$T/d/assets/i.js" && ok "patch: the NOT_STORAGE literal is left as it is (exports stay compatible)" || bad "NOT_STORAGE literal was changed"
+! grep -q "teto-pizza-export--" "$T/d/assets/i.js" && ok "patch: the NOT_STORAGE literal gets no slug suffix" || bad "NOT_STORAGE literal got a suffix"
+grep -q "teto-pizza-preview-save-v1--$SLUG" "$T/d/assets/i.js" && ok "patch: storage keys are still renamed next to a NOT_STORAGE literal" || bad "save key not renamed with a NOT_STORAGE literal present"
+mk; echo 'const F="teto-pizza-export-v2";' >> "$T/d/assets/i.js"; expect_fail "patch: a longer name starting with a NOT_STORAGE literal is still unknown (fail-closed)" bash "$S/patch-build.sh" "$T/d" $SLUG
 mk; echo 'fetch("/teto-pizza-game/x")' >> "$T/d/assets/i.js"; expect_fail "patch: fails on a reference to the production base" bash "$S/patch-build.sh" "$T/d" $SLUG
 mk; echo 'fetch("/teto-pizza-game-preview/assets/x.js")' >> "$T/d/assets/i.js"; expect_fail "patch: fails on a reference to the shared Preview root" bash "$S/patch-build.sh" "$T/d" $SLUG
 mk; echo 'k="AIzaSyA1234567890abcdefghijklmnopqrstuv"' >> "$T/d/assets/i.js"; expect_fail "patch: fails if a Firebase-style API key is baked in" bash "$S/patch-build.sh" "$T/d" $SLUG
