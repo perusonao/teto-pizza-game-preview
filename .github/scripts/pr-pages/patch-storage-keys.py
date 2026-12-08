@@ -12,6 +12,10 @@ are not rewritten, but must not contain a known key.
 Fail-closed: a teto-/teto. literal that is not in KNOWN is an error (the app added a key: review it, add it
 here), and a missing SAVE key is an error (the source changed it). Re-running on a patched dist is an error
 by design (the REQUIRED literal is gone).
+
+NOT_STORAGE lists teto- literals that were reviewed and are NOT storage keys (values the app compares across
+builds, such as a file-format tag). They pass the unknown-literal check and are left exactly as they are: renaming
+them would make a PR page disagree with production and the shared Preview (e.g. refuse their exported files).
 """
 import pathlib
 import re
@@ -25,6 +29,11 @@ KNOWN = {
     "teto.dev.hint5Ladder",              # src/logic/discovery/hint5Flag.ts (hand-set dev flag)
     "teto.dev.researchIdentify",         # src/logic/discovery/researchIdentifyFlag.ts (hand-set dev flag)
 }
+# Reviewed teto- literals that are NOT storage keys: accepted, never renamed (see the docstring).
+NOT_STORAGE = {
+    "teto-pizza-export",                 # src/state/saveExport.ts SAVE_EXPORT_FORMAT: the export file's `format` tag (#1079), checked on import
+}
+assert not (KNOWN & NOT_STORAGE), "a literal cannot be both a storage key and not one"
 REQUIRED = {"teto-pizza-preview-save-v1"}
 LITERAL = re.compile(r"""(?P<q>["'`])(?P<k>teto[-.][A-Za-z0-9._-]*)(?P=q)""")
 
@@ -56,7 +65,7 @@ def main() -> int:
     seen: set[str] = set()
     for t in texts.values():
         seen.update(m.group("k") for m in LITERAL.finditer(t))
-    unknown = sorted(seen - KNOWN)
+    unknown = sorted(seen - KNOWN - NOT_STORAGE)
     if unknown:
         print(f"::error::unknown storage-like literal(s) {unknown}: add them to KNOWN in patch-storage-keys.py after review")
         return 1
@@ -65,7 +74,9 @@ def main() -> int:
         print(f"::error::required key literal(s) {missing} not found (source changed them?); refusing to publish a page that could share the Preview save")
         return 1
     for f, t in texts.items():
-        patched = LITERAL.sub(lambda m: f"{m.group('q')}{m.group('k')}--{slug}{m.group('q')}", t)
+        patched = LITERAL.sub(
+            lambda m: m.group(0) if m.group("k") in NOT_STORAGE else f"{m.group('q')}{m.group('k')}--{slug}{m.group('q')}", t
+        )
         if patched != t:
             f.write_text(patched, encoding="utf-8")
     # verify over EVERYTHING again: no bare known key anywhere (quoted or not), every teto literal suffixed
@@ -74,17 +85,20 @@ def main() -> int:
         t = read_text(f)
         if t is None:
             continue
-        left.update(m.group("k") for m in LITERAL.finditer(t))
+        left.update(m.group("k") for m in LITERAL.finditer(t) if m.group("k") not in NOT_STORAGE)
         for k in KNOWN:
             # a key that is not followed by "--<slug>" (nor continues as a longer name) is still bare
             if re.search(rf"(?<![A-Za-z0-9._-]){re.escape(k)}(?!--{re.escape(slug)})(?![A-Za-z0-9._-])", t):
                 print(f"::error::bare key {k!r} still present in {f}")
                 return 1
     bad = sorted(k for k in left if not k.endswith(f"--{slug}"))
-    if bad or {k.removesuffix(f"--{slug}") for k in left} != seen:
+    if bad or {k.removesuffix(f"--{slug}") for k in left} != seen - NOT_STORAGE:
         print(f"::error::storage key patch incomplete: {bad}")
         return 1
-    print("storage keys namespaced: " + ", ".join(sorted(seen)))
+    print("storage keys namespaced: " + ", ".join(sorted(seen - NOT_STORAGE)))
+    kept = sorted(seen & NOT_STORAGE)
+    if kept:
+        print("not storage keys, left as they are: " + ", ".join(kept))
     return 0
 
 
