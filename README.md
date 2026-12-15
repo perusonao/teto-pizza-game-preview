@@ -6,9 +6,9 @@ verification of a branch/PR on
 published at https://perusonao.github.io/teto-pizza-game-preview/
 
 - **Source ref:** `main`
-- **Source commit:** `2ffb974476726133317600c43dc06d406463b1c0`
+- **Source commit:** `884c67a9f70d86f2624fa2c83fb68890d59eb1d2`
 - **Source PR:** (none given)
-- **Built:** 2026-12-14T22:40:45Z
+- **Built:** 2026-12-15T11:00:12Z
 
 `site/` is a production (`vite build --base=/teto-pizza-game-preview/`)
 build of that exact commit, with `VITE_PREVIEW_MODE=1` set so the app
